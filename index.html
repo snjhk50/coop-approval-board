@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>組合 承認ボード（試作）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: sans-serif; background:#f4f6f8; color:#1c2733; }
+  header { background:#14532d; color:#fff; padding:16px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:6px 0 0; font-size:13px; opacity:.9; }
+  main { max-width:720px; margin:0 auto; padding:14px; }
+  .howto { background:#fff; border:1px solid #d8dee4; border-radius:10px; padding:12px 14px; font-size:14px; line-height:1.7; margin-bottom:14px; }
+  .card { background:#fff; border:1px solid #d8dee4; border-radius:10px; padding:14px; margin-bottom:14px; }
+  .card h2 { margin:0 0 6px; font-size:17px; }
+  .badges { margin-bottom:8px; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; margin-right:6px; }
+  .badge.type { background:#e8eefc; color:#1d4ed8; }
+  .badge.wait { background:#fef3c7; color:#92400e; }
+  .badge.ok { background:#dcfce7; color:#166534; }
+  .meta { font-size:13px; color:#5b6b7a; margin-bottom:8px; }
+  .summary { font-size:14px; line-height:1.7; margin:0 0 10px; }
+  pre.body { display:none; white-space:pre-wrap; word-break:break-word; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; font-size:13px; line-height:1.7; max-height:50vh; overflow:auto; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  a.btn, button.btn { appearance:none; border:0; cursor:pointer; text-decoration:none; font-size:15px; padding:10px 14px; border-radius:8px; }
+  .btn.view { background:#e2e8f0; color:#1c2733; }
+  .btn.approve { background:#16a34a; color:#fff; }
+  .btn.reject { background:#fff; color:#b91c1c; border:1px solid #fca5a5; }
+  footer { text-align:center; font-size:12px; color:#8a97a5; padding:18px 0 28px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>福島移動販売業協同組合 承認ボード</h1>
+  <p>下書きの確認と承認のための試作ページです</p>
+</header>
+<main>
+  <div class="howto">
+    <strong>使い方</strong><br>
+    1. 下書きの内容を「全文を見る」で確認してください。<br>
+    2. よければ「承認する」を押してください（GitHubの画面が開きます。そのまま送信すると承認が記録されます）。<br>
+    3. 直してほしい場合は「修正をお願いする」から内容を書いてください。<br>
+    承認された下書きだけが、次の担当（投稿・送信）に進みます。
+  </div>
+  <div id="list">読み込み中…</div>
+</main>
+<footer>試作版 ／ サンプルデータのみ（実在の個人情報は入っていません）</footer>
+<script>
+const REPO = "snjhk50/coop-approval-board";
+async function load() {
+  const res = await fetch("drafts.json?t=" + Date.now());
+  const data = await res.json();
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  for (const d of data.drafts) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const statusBadge = d.status === "承認済み"
+      ? '<span class="badge ok">承認済み</span>'
+      : '<span class="badge wait">承認待ち</span>';
+    card.innerHTML =
+      '<div class="badges"><span class="badge type"></span>' + statusBadge + '</div>' +
+      '<h2></h2>' +
+      '<div class="meta"></div>' +
+      '<p class="summary"></p>' +
+      '<pre class="body"></pre>' +
+      '<div class="btns">' +
+      '<button class="btn view">全文を見る</button>' +
+      '<a class="btn approve" target="_blank" rel="noopener">承認する</a>' +
+      '<a class="btn reject" target="_blank" rel="noopener">修正をお願いする</a>' +
+      '</div>';
+    card.querySelector(".badge.type").textContent = d.type;
+    card.querySelector("h2").textContent = d.title;
+    card.querySelector(".meta").textContent = "作成：" + d.created + " ／ イベント：" + d.event;
+    card.querySelector(".summary").textContent = d.summary;
+    const pre = card.querySelector("pre.body");
+    card.querySelector(".btn.view").addEventListener("click", async () => {
+      if (pre.style.display === "block") { pre.style.display = "none"; return; }
+      if (!pre.textContent) {
+        const r = await fetch(d.file + "?t=" + Date.now());
+        pre.textContent = await r.text();
+      }
+      pre.style.display = "block";
+    });
+    const approveTitle = encodeURIComponent("承認：" + d.title);
+    const approveBody = encodeURIComponent("下書き「" + d.title + "」（" + d.file + "）を承認します。");
+    card.querySelector(".btn.approve").href =
+      "https://github.com/" + REPO + "/issues/new?title=" + approveTitle + "&body=" + approveBody + "&labels=" + encodeURIComponent("承認");
+    const rejectTitle = encodeURIComponent("修正依頼：" + d.title);
+    const rejectBody = encodeURIComponent("下書き「" + d.title + "」（" + d.file + "）の修正をお願いします。\n\n修正してほしい内容：\n");
+    card.querySelector(".btn.reject").href =
+      "https://github.com/" + REPO + "/issues/new?title=" + rejectTitle + "&body=" + rejectBody + "&labels=" + encodeURIComponent("修正依頼");
+    list.appendChild(card);
+  }
+}
+load().catch(e => {
+  document.getElementById("list").textContent = "読み込みに失敗しました：" + e.message;
+});
+</script>
+</body>
+</html>
